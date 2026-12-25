@@ -1,11 +1,11 @@
-from datetime import date
+from datetime import date as dt_date
 from sqlmodel import SQLModel, Field
 
 
 class Sale(SQLModel, table=True):
     id: int | None = Field(default=None, primary_key=True)
 
-    date: date = Field(index=True)
+    date: dt_date = Field(index=True)
 
     sku: str = Field(index=True)
     brand: str
