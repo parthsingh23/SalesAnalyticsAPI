@@ -1,18 +1,23 @@
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordRequestForm
+from jwt import InvalidTokenError
 from pydantic import field_validator
 from sqlalchemy.exc import IntegrityError
 from sqlmodel import Field, SQLModel, Session, select
 
 from app.database import get_session
-from app.models import User
+from app.models import RevokedToken, User
 from app.rate_limit import SlidingWindowRateLimiter
 from app.security import (
     DUMMY_PASSWORD_HASH,
     MAX_PASSWORD_BYTES,
     create_access_token,
+    create_refresh_token,
+    decode_token,
     get_current_user,
     hash_password,
+    oauth2_scheme,
+    revoke_token,
     verify_password,
 )
 
@@ -23,6 +28,7 @@ router = APIRouter(
 
 login_rate_limit = SlidingWindowRateLimiter(max_requests=10, window_seconds=60)
 register_rate_limit = SlidingWindowRateLimiter(max_requests=5, window_seconds=60)
+refresh_rate_limit = SlidingWindowRateLimiter(max_requests=20, window_seconds=60)
 
 
 class RegistrationRequest(SQLModel):
@@ -45,6 +51,14 @@ class RegistrationRequest(SQLModel):
         if len(value.encode("utf-8")) > MAX_PASSWORD_BYTES:
             raise ValueError(f"Password must not exceed {MAX_PASSWORD_BYTES} UTF-8 bytes.")
         return value
+
+
+class RefreshRequest(SQLModel):
+    refresh_token: str = Field(min_length=10, max_length=2048)
+
+
+class LogoutRequest(SQLModel):
+    refresh_token: str | None = Field(default=None, max_length=2048)
 
 
 @router.post("/register", dependencies=[Depends(register_rate_limit)])
@@ -102,12 +116,72 @@ def login(
             detail="Invalid email or password",
         )
 
-    access_token = create_access_token({"sub": user.email})
-
     return {
-        "access_token": access_token,
+        "access_token": create_access_token({"sub": user.email}),
+        "refresh_token": create_refresh_token({"sub": user.email}),
         "token_type": "bearer",
     }
+
+
+@router.post("/refresh", dependencies=[Depends(refresh_rate_limit)])
+def refresh(
+    body: RefreshRequest,
+    session: Session = Depends(get_session),
+):
+    credentials_exception = HTTPException(
+        status_code=status.HTTP_401_UNAUTHORIZED,
+        detail="Invalid or expired refresh token",
+        headers={"WWW-Authenticate": "Bearer"},
+    )
+
+    try:
+        payload = decode_token(body.refresh_token, expected_type="refresh")
+        email = payload.get("sub")
+        jti = payload.get("jti")
+        if not email or not isinstance(email, str) or not jti:
+            raise credentials_exception
+    except InvalidTokenError:
+        raise credentials_exception
+
+    row = session.exec(
+        select(User, RevokedToken.id)
+        .outerjoin(RevokedToken, RevokedToken.jti == jti)
+        .where(User.email == email)
+    ).first()
+
+    if not row or row[1] is not None:
+        raise credentials_exception
+
+    # Rotate refresh token: revoke the old one before issuing a new pair
+    revoke_token(session, payload)
+
+    user = row[0]
+    return {
+        "access_token": create_access_token({"sub": user.email}),
+        "refresh_token": create_refresh_token({"sub": user.email}),
+        "token_type": "bearer",
+    }
+
+
+@router.post("/logout")
+def logout(
+    body: LogoutRequest | None = None,
+    token: str = Depends(oauth2_scheme),
+    current_user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+):
+    access_payload = decode_token(token, expected_type="access")
+    revoke_token(session, access_payload)
+
+    if body and body.refresh_token:
+        try:
+            refresh_payload = decode_token(body.refresh_token, expected_type="refresh")
+            if refresh_payload.get("sub") == current_user.email:
+                revoke_token(session, refresh_payload)
+        except InvalidTokenError:
+            pass
+
+    return {"message": "Logged out successfully"}
 
 
 @router.get("/me")

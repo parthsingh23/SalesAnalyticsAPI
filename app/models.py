@@ -1,5 +1,8 @@
-from datetime import date as dt_date
-from sqlmodel import SQLModel, Field
+from datetime import date as dt_date, datetime
+from decimal import Decimal
+
+from sqlalchemy import Column, Numeric
+from sqlmodel import Field, SQLModel
 
 
 class Sale(SQLModel, table=True):
@@ -15,7 +18,7 @@ class Sale(SQLModel, table=True):
     region: str = Field(index=True)
     pack_type: str
 
-    price_unit: float
+    price_unit: Decimal = Field(sa_column=Column(Numeric(12, 2), nullable=False))
     promotion_flag: bool
 
     delivery_days: int
@@ -38,8 +41,8 @@ class Product(SQLModel, table=True):
 
     currency: str
 
-    mrp: float
-    sell_price: float
+    mrp: Decimal = Field(sa_column=Column(Numeric(12, 2), nullable=False))
+    sell_price: Decimal = Field(sa_column=Column(Numeric(12, 2), nullable=False))
     discount: int
 
 
@@ -50,3 +53,10 @@ class User(SQLModel, table=True):
     hashed_password: str
 
     role: str = Field(default="viewer")
+
+
+class RevokedToken(SQLModel, table=True):
+    id: int | None = Field(default=None, primary_key=True)
+
+    jti: str = Field(unique=True, index=True)
+    expires_at: datetime = Field(index=True)

@@ -103,9 +103,9 @@ def get_kpis(
         top_category = "N/A"
 
     result = KPIResponses(
-        total_revenue=round(revenue, 2),
+        total_revenue=round(float(revenue), 2),
         sales_records=sales_records,
-        average_revenue_per_record=round(average_revenue_per_record, 2),
+        average_revenue_per_record=round(float(average_revenue_per_record), 2),
         top_category=top_category,
     )
     _analytics_cache.set(cache_key, result)
@@ -212,7 +212,7 @@ def get_sales_trend(
             date=row.period.date(),
             sales_records=row.sales_records or 0,
             units_sold=row.units_sold or 0,
-            total_revenue=round(row.total_revenue or 0, 2),
+            total_revenue=round(float(row.total_revenue or 0), 2),
             total_delivered_qty=row.total_delivered or 0,
         )
         for row in results
@@ -327,9 +327,9 @@ def get_by_channel(
     data = [
         ByChannel(
             channel=row[0],
-            total_revenue=round(row[1] or 0, 2),
+            total_revenue=round(float(row[1] or 0), 2),
             total_delivered_qty=row[2] or 0,
-            average_price=round(row[3] or 0, 2),
+            average_price=round(float(row[3] or 0), 2),
         )
         for row in results
     ]

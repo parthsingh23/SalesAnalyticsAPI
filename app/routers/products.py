@@ -1,3 +1,4 @@
+from decimal import Decimal
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -146,15 +147,21 @@ def create_product(
             detail="A product with this product id already exists.",
         )
 
-    if product.sell_price > product.mrp:
+    mrp = Decimal(str(product.mrp))
+    sell_price = Decimal(str(product.sell_price))
+
+    if sell_price > mrp:
         raise HTTPException(
             status_code=400,
             detail="Selling price cannot be greater than MRP.",
         )
 
-    discount = round(((product.mrp - product.sell_price) / product.mrp) * 100)
+    discount = round(((mrp - sell_price) / mrp) * 100)
 
-    db_product = Product(**product.model_dump(), discount=discount)
+    payload = product.model_dump()
+    payload["mrp"] = mrp
+    payload["sell_price"] = sell_price
+    db_product = Product(**payload, discount=discount)
     session.add(db_product)
     try:
         session.commit()
@@ -183,6 +190,10 @@ def update_product(
     db_product = get_product_or_404(product_id, session)
 
     update_data = product.model_dump(exclude_unset=True)
+    if "mrp" in update_data:
+        update_data["mrp"] = Decimal(str(update_data["mrp"]))
+    if "sell_price" in update_data:
+        update_data["sell_price"] = Decimal(str(update_data["sell_price"]))
     db_product.sqlmodel_update(update_data)
 
     if "sell_price" in update_data or "mrp" in update_data:

@@ -10,7 +10,7 @@ if not DATABASE_URL:
     raise RuntimeError("DATABASE_URL is not set")
 
 # Ensure model metadata is registered before create_all()
-from app.models import Sale, Product, User  # noqa: E402, F401
+from app.models import Sale, Product, User, RevokedToken  # noqa: E402, F401
 
 engine_kwargs: dict = {
     "echo": False,
