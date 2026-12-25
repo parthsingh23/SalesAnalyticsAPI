@@ -13,7 +13,11 @@ CREATE INDEX CONCURRENTLY IF NOT EXISTS ix_sale_region ON sale (region);
 CREATE INDEX CONCURRENTLY IF NOT EXISTS ix_sale_date_category ON sale (date, category);
 CREATE INDEX CONCURRENTLY IF NOT EXISTS ix_sale_date_sku ON sale (date, sku);
 
--- 2. Trigram GIN indexes for fast case-insensitive substring search (ILIKE '%term%')
+-- 2. Unique index for Product.product_id (verify no duplicates first)
+CREATE UNIQUE INDEX CONCURRENTLY IF NOT EXISTS uq_product_product_id
+    ON product (product_id);
+
+-- 3. Trigram GIN indexes for fast case-insensitive substring search (ILIKE '%term%')
 CREATE EXTENSION IF NOT EXISTS pg_trgm;
 
 CREATE INDEX CONCURRENTLY IF NOT EXISTS ix_product_product_id_trgm

@@ -137,6 +137,15 @@ def create_product(
     session: SessionDep,
     current_user: User = Depends(require_admin),
 ):
+    existing_product = session.exec(
+        select(Product).where(Product.product_id == product.product_id)
+    ).first()
+    if existing_product:
+        raise HTTPException(
+            status_code=409,
+            detail="A product with this product id already exists.",
+        )
+
     if product.sell_price > product.mrp:
         raise HTTPException(
             status_code=400,
