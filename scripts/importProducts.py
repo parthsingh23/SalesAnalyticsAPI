@@ -1,10 +1,12 @@
+from pathlib import Path
 from sqlmodel import Session
 import pandas as pd
 
 from app.database import engine
 from app.models import Product
 
-df = pd.read_csv("D:\\EmamiIntern\\CAPSTONE1\\SalesAnalyticsAPI\\data\\Products.csv")
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+df = pd.read_csv(PROJECT_ROOT / "data" / "Products.csv")
 
 # Convert MRP to numeric (#REF! becomes NaN)
 df["MRP"] = pd.to_numeric(df["MRP"], errors="coerce")

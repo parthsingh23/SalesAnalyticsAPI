@@ -1,4 +1,4 @@
-from datetime import date
+from pathlib import Path
 
 import pandas as pd
 from sqlmodel import Session
@@ -6,11 +6,18 @@ from sqlmodel import Session
 from app.database import engine
 from app.models import Sale
 
-df = pd.read_csv("data\FMCG_2022_2024.csv")
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+df = pd.read_csv(PROJECT_ROOT / "data" / "FMCG_2022_2024.csv")
 
 # Convert Datatypes for convinence
 df["date"] = pd.to_datetime(df["date"], format="%d-%m-%Y").dt.date
-df["promotion_flag"] = df["promotion_flag"].astype(bool)
+promotion_flags = df["promotion_flag"].astype(str).str.strip().str.lower()
+promotion_flag_map = {"1": True, "true": True, "yes": True,
+                      "0": False, "false": False, "no": False}
+invalid_flags = sorted(set(promotion_flags) - set(promotion_flag_map))
+if invalid_flags:
+    raise ValueError(f"Invalid promotion_flag values: {invalid_flags}")
+df["promotion_flag"] = promotion_flags.map(promotion_flag_map)
 
 with Session(engine) as session:
     sales = [

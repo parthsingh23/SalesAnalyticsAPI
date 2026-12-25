@@ -139,6 +139,8 @@ http://127.0.0.1:8000/docs
 | GET | /analytics/sales/by-category |
 | GET | /analytics/sales/by-channel |
 
+The KPI and sales trend responses use `sales_records` because the dataset has no order ID; `average_revenue_per_record` is the mean per imported row, not average order value. Top product responses return `product_name: null` because the sales SKU values do not match the product catalog IDs.
+
 ### Products
 
 | Method | Endpoint |

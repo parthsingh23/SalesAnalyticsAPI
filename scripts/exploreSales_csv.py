@@ -1,6 +1,9 @@
+from pathlib import Path
+
 import pandas as pd
 
-df = pd.read_csv("SalesAnalyticsAPI/data/FMCG_2022_2024.csv")
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+df = pd.read_csv(PROJECT_ROOT / "data" / "FMCG_2022_2024.csv")
 
 # print("\nFirst 5 rows")
 # print(df.head())

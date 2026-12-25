@@ -76,10 +76,10 @@ def get_kpis(
 
     result = session.exec(query).one()
 
-    orders = result[0] or 0
+    sales_records = result[0] or 0
     revenue = result[1] or 0
 
-    aov = revenue / orders if orders else 0
+    average_revenue_per_record = revenue / sales_records if sales_records else 0
 
     category_query = (
         select(
@@ -113,8 +113,8 @@ def get_kpis(
 
     return KPIResponses(
         total_revenue=round(revenue, 2),
-        orders=orders,
-        aov=round(aov, 2),
+        sales_records=sales_records,
+        average_revenue_per_record=round(average_revenue_per_record, 2),
         top_category=top_category,
     )
 
@@ -159,7 +159,7 @@ def get_top_products(
     return [
         TopProductResponse(
             product_id=row[0],
-            product_name=row[0],
+            product_name=None,
             units_sold=row[1],
         )
         for row in results
@@ -202,7 +202,7 @@ def get_sales_trend(
 
         func.count(
             Sale.id
-        ).label("orders"),
+        ).label("sales_records"),
 
         func.sum(
             Sale.price_unit * Sale.units_sold
@@ -230,7 +230,7 @@ def get_sales_trend(
     return [
         SalesTrendResponse(
             date=row.period.date(),
-            orders=row.orders or 0,
+            sales_records=row.sales_records or 0,
             units_sold=row.units_sold or 0,
             total_revenue=round(
                 row.total_revenue or 0,

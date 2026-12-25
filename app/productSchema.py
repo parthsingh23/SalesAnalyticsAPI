@@ -1,5 +1,5 @@
 from sqlmodel import SQLModel, Field
-from pydantic import field_validator
+from pydantic import field_validator, model_validator
 
 class ProductCreate(SQLModel):
     product_id: str = Field(min_length=3, max_length=20)
@@ -63,6 +63,14 @@ class ProductUpdate(SQLModel):
     currency: str | None = None
     mrp: float | None = Field(default=None, gt=0)
     sell_price: float | None = Field(default=None, gt=0)
+
+    @model_validator(mode="after")
+    def validate_update(self):
+        if not self.model_fields_set:
+            raise ValueError("At least one field must be provided.")
+        if any(getattr(self, field) is None for field in self.model_fields_set):
+            raise ValueError("Updated fields cannot be null.")
+        return self
 
 class ProductListResponse(SQLModel):
     items: list[ProductRead]

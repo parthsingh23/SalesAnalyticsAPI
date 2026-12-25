@@ -4,8 +4,8 @@ from enum import Enum
 
 class KPIResponses(SQLModel):
     total_revenue: float
-    orders: int
-    aov: float
+    sales_records: int
+    average_revenue_per_record: float
     top_category: str
 
 class SalesTrendResponse(SQLModel):
@@ -13,7 +13,7 @@ class SalesTrendResponse(SQLModel):
     units_sold: int
     total_revenue: float
     total_delivered_qty: int
-    orders: int
+    sales_records: int
 
 class SalesByRegionResponses(SQLModel):
     region: str
@@ -25,7 +25,7 @@ class SalesByCategory(SQLModel):
 
 class TopProductResponse(SQLModel):
     product_id: str
-    product_name: str
+    product_name: str | None
     units_sold: int
 
 class Granularity(str, Enum):
