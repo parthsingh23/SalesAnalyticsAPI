@@ -1,3 +1,5 @@
+import math
+
 from pydantic import field_validator, model_validator
 from sqlmodel import Field, SQLModel
 
@@ -8,6 +10,12 @@ def _clean_non_empty_string(value: str) -> str:
         raise ValueError("This field cannot be empty.")
     if value.lower() == "string":
         raise ValueError("Please provide a valid value instead of 'string'.")
+    return value
+
+
+def _ensure_finite_price(value: float) -> float:
+    if not math.isfinite(value):
+        raise ValueError("Price must be a finite number.")
     return value
 
 
@@ -23,8 +31,13 @@ class ProductCreate(SQLModel):
 
     currency: str = Field(max_length=10)
 
-    mrp: float = Field(gt=0, le=1_000_000_000, allow_inf_nan=False)
-    sell_price: float = Field(gt=0, le=1_000_000_000, allow_inf_nan=False)
+    mrp: float = Field(gt=0, le=1_000_000_000)
+    sell_price: float = Field(gt=0, le=1_000_000_000)
+
+    @field_validator("mrp", "sell_price")
+    @classmethod
+    def validate_prices(cls, value: float) -> float:
+        return _ensure_finite_price(value)
 
     @field_validator(
         "product_id",
@@ -64,8 +77,15 @@ class ProductUpdate(SQLModel):
     category: str | None = Field(default=None, max_length=100)
     product_size: str | None = Field(default=None, max_length=50)
     currency: str | None = Field(default=None, max_length=10)
-    mrp: float | None = Field(default=None, gt=0, le=1_000_000_000, allow_inf_nan=False)
-    sell_price: float | None = Field(default=None, gt=0, le=1_000_000_000, allow_inf_nan=False)
+    mrp: float | None = Field(default=None, gt=0, le=1_000_000_000)
+    sell_price: float | None = Field(default=None, gt=0, le=1_000_000_000)
+
+    @field_validator("mrp", "sell_price")
+    @classmethod
+    def validate_optional_prices(cls, value: float | None) -> float | None:
+        if value is None:
+            return None
+        return _ensure_finite_price(value)
 
     @field_validator(
         "product_name",
