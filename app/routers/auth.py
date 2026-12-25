@@ -1,29 +1,33 @@
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.security import OAuth2PasswordRequestForm
-from sqlmodel import Session, SQLModel, Field, select
 from pydantic import field_validator
 from sqlalchemy.exc import IntegrityError
+from sqlmodel import Field, SQLModel, Session, select
 
 from app.database import get_session
 from app.models import User
+from app.rate_limit import SlidingWindowRateLimiter
 from app.security import (
-    hash_password,
-    verify_password,
+    DUMMY_PASSWORD_HASH,
+    MAX_PASSWORD_BYTES,
     create_access_token,
     get_current_user,
-    require_admin
+    hash_password,
+    verify_password,
 )
-
 
 router = APIRouter(
     prefix="/auth",
-    tags=["Authentication"]
+    tags=["Authentication"],
 )
+
+login_rate_limit = SlidingWindowRateLimiter(max_requests=10, window_seconds=60)
+register_rate_limit = SlidingWindowRateLimiter(max_requests=5, window_seconds=60)
 
 
 class RegistrationRequest(SQLModel):
     email: str = Field(min_length=3, max_length=254)
-    password: str = Field(min_length=8, max_length=72)
+    password: str = Field(min_length=8, max_length=MAX_PASSWORD_BYTES)
 
     @field_validator("email")
     @classmethod
@@ -38,31 +42,29 @@ class RegistrationRequest(SQLModel):
     @field_validator("password")
     @classmethod
     def validate_password_bytes(cls, value: str) -> str:
-        if len(value.encode("utf-8")) > 72:
-            raise ValueError("Password must not exceed 72 UTF-8 bytes.")
+        if len(value.encode("utf-8")) > MAX_PASSWORD_BYTES:
+            raise ValueError(f"Password must not exceed {MAX_PASSWORD_BYTES} UTF-8 bytes.")
         return value
 
 
-@router.post("/register")
+@router.post("/register", dependencies=[Depends(register_rate_limit)])
 def register(
     registration: RegistrationRequest,
-    session: Session = Depends(get_session)
+    session: Session = Depends(get_session),
 ):
     email = registration.email
-    existing_user = session.exec(
-        select(User).where(User.email == email)
-    ).first()
+    existing_user = session.exec(select(User).where(User.email == email)).first()
 
     if existing_user:
         raise HTTPException(
             status_code=400,
-            detail="Email already registered"
+            detail="Email already registered",
         )
 
     user = User(
         email=email,
         hashed_password=hash_password(registration.password),
-        role="viewer"
+        role="viewer",
     )
 
     session.add(user)
@@ -77,51 +79,41 @@ def register(
         "message": "User registered successfully",
         "user_id": user.id,
         "email": user.email,
-        "role": user.role
+        "role": user.role,
     }
 
-@router.post("/login")
+
+@router.post("/login", dependencies=[Depends(login_rate_limit)])
 def login(
     form_data: OAuth2PasswordRequestForm = Depends(),
-    session: Session = Depends(get_session)
+    session: Session = Depends(get_session),
 ):
-    user = session.exec(
-        select(User).where(User.email == form_data.username.strip().lower())
-    ).first()
+    normalized_email = form_data.username.strip().lower()
+    user = session.exec(select(User).where(User.email == normalized_email)).first()
 
-    if not user:
+    # Always run password verification against either the user's hash or a dummy hash
+    # to avoid timing-based email enumeration.
+    hashed_password = user.hashed_password if user else DUMMY_PASSWORD_HASH
+    password_valid = verify_password(form_data.password, hashed_password)
+
+    if not user or not password_valid:
         raise HTTPException(
             status_code=401,
-            detail="Invalid email or password"
+            detail="Invalid email or password",
         )
 
-    if not verify_password(
-        form_data.password,
-        user.hashed_password
-    ):
-        raise HTTPException(
-            status_code=401,
-            detail="Invalid email or password"
-        )
-
-    access_token = create_access_token(
-        {
-            "sub": user.email,
-            "role": user.role
-        }
-    )
+    access_token = create_access_token({"sub": user.email})
 
     return {
         "access_token": access_token,
-        "token_type": "bearer"
+        "token_type": "bearer",
     }
 
+
 @router.get("/me")
-def get_me(
-    current_user: User = Depends(get_current_user)
-):
+def get_me(current_user: User = Depends(get_current_user)):
     return {
         "id": current_user.id,
         "email": current_user.email,
-        "role": current_user.role
+        "role": current_user.role,
     }

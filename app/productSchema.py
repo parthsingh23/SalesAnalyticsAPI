@@ -1,21 +1,30 @@
-from sqlmodel import SQLModel, Field
 from pydantic import field_validator, model_validator
+from sqlmodel import Field, SQLModel
+
+
+def _clean_non_empty_string(value: str) -> str:
+    value = value.strip()
+    if not value:
+        raise ValueError("This field cannot be empty.")
+    if value.lower() == "string":
+        raise ValueError("Please provide a valid value instead of 'string'.")
+    return value
+
 
 class ProductCreate(SQLModel):
     product_id: str = Field(min_length=3, max_length=20)
     product_name: str = Field(min_length=2, max_length=100)
 
-    brand_name: str = Field(min_length=2)
-    brand_desc: str
+    brand_name: str = Field(min_length=2, max_length=100)
+    brand_desc: str = Field(max_length=500)
 
-    category: str
-    product_size: str
+    category: str = Field(max_length=100)
+    product_size: str = Field(max_length=50)
 
-    currency: str
+    currency: str = Field(max_length=10)
 
-    mrp: float = Field(gt=0)
-    sell_price: float = Field(gt=0)
-    # discount: int = Field(ge=0, le=100)
+    mrp: float = Field(gt=0, le=1_000_000_000, allow_inf_nan=False)
+    sell_price: float = Field(gt=0, le=1_000_000_000, allow_inf_nan=False)
 
     @field_validator(
         "product_id",
@@ -24,19 +33,11 @@ class ProductCreate(SQLModel):
         "brand_desc",
         "category",
         "product_size",
-        "currency"
+        "currency",
     )
     @classmethod
-    def validate_string_fields(cls, value: str):
-        value = value.strip()
-
-        if not value:
-            raise ValueError("This field cannot be empty.")
-
-        if value.lower() == "string":
-            raise ValueError("Please provide a valid value instead of 'string'.")
-
-        return value
+    def validate_string_fields(cls, value: str) -> str:
+        return _clean_non_empty_string(value)
 
 
 class ProductBase(SQLModel):
@@ -51,18 +52,34 @@ class ProductBase(SQLModel):
     sell_price: float
     discount: int
 
+
 class ProductRead(ProductBase):
     id: int
 
+
 class ProductUpdate(SQLModel):
     product_name: str | None = Field(default=None, min_length=2, max_length=100)
-    brand_name: str | None = Field(default=None, min_length=2)
-    brand_desc: str | None = None
-    category: str | None = None
-    product_size: str | None = None
-    currency: str | None = None
-    mrp: float | None = Field(default=None, gt=0)
-    sell_price: float | None = Field(default=None, gt=0)
+    brand_name: str | None = Field(default=None, min_length=2, max_length=100)
+    brand_desc: str | None = Field(default=None, max_length=500)
+    category: str | None = Field(default=None, max_length=100)
+    product_size: str | None = Field(default=None, max_length=50)
+    currency: str | None = Field(default=None, max_length=10)
+    mrp: float | None = Field(default=None, gt=0, le=1_000_000_000, allow_inf_nan=False)
+    sell_price: float | None = Field(default=None, gt=0, le=1_000_000_000, allow_inf_nan=False)
+
+    @field_validator(
+        "product_name",
+        "brand_name",
+        "brand_desc",
+        "category",
+        "product_size",
+        "currency",
+    )
+    @classmethod
+    def validate_optional_string_fields(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        return _clean_non_empty_string(value)
 
     @model_validator(mode="after")
     def validate_update(self):
@@ -71,6 +88,7 @@ class ProductUpdate(SQLModel):
         if any(getattr(self, field) is None for field in self.model_fields_set):
             raise ValueError("Updated fields cannot be null.")
         return self
+
 
 class ProductListResponse(SQLModel):
     items: list[ProductRead]

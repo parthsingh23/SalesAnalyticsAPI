@@ -1,18 +1,18 @@
-from sqlmodel import SQLModel, Field
 from datetime import date
+from sqlmodel import SQLModel, Field
 
 
 class Sale(SQLModel, table=True):
     id: int | None = Field(default=None, primary_key=True)
 
-    date: date
+    date: date = Field(index=True)
 
-    sku: str
+    sku: str = Field(index=True)
     brand: str
     segment: str
-    category: str
-    channel: str
-    region: str
+    category: str = Field(index=True)
+    channel: str = Field(index=True)
+    region: str = Field(index=True)
     pack_type: str
 
     price_unit: float
@@ -23,16 +23,17 @@ class Sale(SQLModel, table=True):
     delivered_qty: int
     units_sold: int
 
+
 class Product(SQLModel, table=True):
     id: int | None = Field(default=None, primary_key=True)
 
     product_id: str = Field(unique=True, index=True)
-    product_name: str
+    product_name: str = Field(index=True)
 
-    brand_name: str
+    brand_name: str = Field(index=True)
     brand_desc: str
 
-    category: str
+    category: str = Field(index=True)
     product_size: str
 
     currency: str
@@ -40,6 +41,7 @@ class Product(SQLModel, table=True):
     mrp: float
     sell_price: float
     discount: int
+
 
 class User(SQLModel, table=True):
     id: int | None = Field(default=None, primary_key=True)

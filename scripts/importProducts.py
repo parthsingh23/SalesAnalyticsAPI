@@ -1,6 +1,7 @@
 from pathlib import Path
-from sqlmodel import Session
+
 import pandas as pd
+from sqlmodel import Session
 
 from app.database import engine
 from app.models import Product
@@ -17,34 +18,43 @@ df = df.dropna(subset=["MRP"])
 # Convert Discount
 df["Discount"] = (
     df["Discount"]
-      .str.replace("% off", "", regex=False)
-      .astype(int)
+    .str.replace("% off", "", regex=False)
+    .astype(int)
 )
 
+products = [
+    Product(
+        product_id=row[0],
+        product_name=row[1],
+        brand_name=row[2],
+        brand_desc=row[3],
+        category=row[4],
+        product_size=row[5],
+        currency=row[6],
+        mrp=row[7],
+        sell_price=row[8],
+        discount=row[9],
+    )
+    for row in df[
+        [
+            "Product ID",
+            "Product Name",
+            "BrandName",
+            "Brand Desc",
+            "Category",
+            "Product Size",
+            "Currancy",
+            "MRP",
+            "SellPrice",
+            "Discount",
+        ]
+    ].itertuples(index=False, name=None)
+]
 
+BATCH_SIZE = 1000
 with Session(engine) as session:
+    for start in range(0, len(products), BATCH_SIZE):
+        session.add_all(products[start : start + BATCH_SIZE])
+        session.commit()
 
-    for _, row in df.iterrows():
-
-        product = Product(
-            product_id=row["Product ID"],
-            product_name=row["Product Name"],
-
-            brand_name=row["BrandName"],
-            brand_desc=row["Brand Desc"],
-
-            category=row["Category"],
-            product_size=row["Product Size"],
-
-            currency=row["Currancy"],
-
-            mrp=row["MRP"],
-            sell_price=row["SellPrice"],
-            discount=row["Discount"]
-        )
-
-        session.add(product)
-
-    session.commit()
-
-print(f"Imported {len(df)} products successfully!")
+print(f"Imported {len(products)} products successfully!")

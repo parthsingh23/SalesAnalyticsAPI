@@ -1,0 +1,2 @@
+# Dependencies used only by local data exploration and import scripts
+pandas==2.2.3
